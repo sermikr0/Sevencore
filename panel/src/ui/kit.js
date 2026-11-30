@@ -35,6 +35,14 @@ export function weekDots(days) {
     keys.map(k => h("i", { class: days && days.includes(k) ? "on" : "" })));
 }
 
+// "Sh 19:00–04:00 · Ya 10:00–16:00": working days whose hours differ from the main shift
+export function ownTimes(times) {
+  const keys = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  const names = t("dow").split(",");
+  return Object.entries(times || {}).filter(([k]) => keys.includes(k)).sort((a, b) => keys.indexOf(a[0]) - keys.indexOf(b[0]))
+    .map(([k, v]) => `${names[keys.indexOf(k)]} ${v.start}–${v.end}`).join(" · ");
+}
+
 export function empty(text, ico = "clock") {
   return h("div", { class: "empty" }, h("div", { class: "ring" }, icon(ico, 22)), text);
 }

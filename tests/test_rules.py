@@ -143,6 +143,34 @@ check("schedule: wednesday 10:00 custom, 08:20 open", {"action": st["action"], "
 st = ev(DAY, [], at(5, 9, 10), sched)
 check("schedule: extra saturday with default hours", {"action": st["action"], "late": st["late_min"]}, action="check_in", late=10)
 
+# ---- per-day hours: five days 17:00-02:00, Saturday 19:00-04:00 (employees.shift_times)
+SIX = WEEK + ["saturday"]
+MIX = {**DAY, "shift_start_time": "17:00", "shift_end_time": "02:00", "shift_days": SIX,
+       "shift_times": {"saturday": {"start": "19:00", "end": "04:00"}, "sunday": {"start": "10:00", "end": "12:00"},
+                       "monday": {"start": "17:00", "end": "02:00"}}}
+check("own_times keeps only working days that differ", {"t": {k: f"{a:%H:%M}-{b:%H:%M}" for k, (a, b) in att.own_times(MIX).items()}},
+      t={"saturday": "19:00-04:00"})
+p = att.plan_for(MIX, {}, at(5, 0).date(), TZ)
+check("saturday plan 19:00 -> 04:00 next day", {"s": p.start.strftime("%H:%M"), "e": p.end.strftime("%d %H:%M")},
+      s="19:00", e="29 04:00")
+p = att.plan_for(MIX, {}, at(4, 0).date(), TZ)
+check("friday keeps the main 17:00-02:00", {"s": p.start.strftime("%H:%M"), "e": p.end.strftime("%H:%M")}, s="17:00", e="02:00")
+check("sunday stays a day off (own hours ignored)", {"st": att.plan_for(MIX, {}, at(6, 0).date(), TZ).status}, st="off")
+st = ev(MIX, [], at(5, 16, 30))
+check("saturday 16:30: too early, opens 17:00 (2 h before 19:00)", {"code": code(st), "opens": b(st, "opens")}, code="too_early", opens="17:00")
+st = ev(MIX, [], at(5, 19, 10))
+check("saturday 19:10 check-in, 10 min late", st, action="check_in", late_min=10)
+st = ev(MIX, [log("check_in", at(5, 19, 0))], at(6, 2, 30))
+check("saturday night 02:30: check-out still locked until 04:00", {"code": code(st), "opens": b(st, "opens")},
+      code="checkout_not_yet", opens="04:00")
+st = ev(MIX, [log("check_in", at(5, 19, 0))], at(6, 4, 5))
+check("04:05 check-out open", st, action="check_out")
+sched6 = {MON.date(): {"saturday": {"status": "scheduled", "startTime": "", "endTime": ""}}}
+p = att.plan_for(MIX, sched6, at(5, 0).date(), TZ)
+check("schedule cell without hours uses that day's own hours", {"s": p.start.strftime("%H:%M")}, s="19:00")
+st = ev({**MIX, "shift_times": '{"saturday": {"start": "19:00", "end": "04:00"}}'}, [], at(5, 19, 0))
+check("shift_times stored as text also works", {"start": (st.get("shift") or {}).get("start")}, start="19:00")
+
 # ---- location: 300 m around the office, both marks, no GPS allowance
 G = att.Rules(tz=TZ, lat=41.279986, lng=69.251817, radius_m=300, accuracy_allowance_m=0, checkout_geofence=True)
 M = 1 / 111_195                       # degrees of latitude per metre

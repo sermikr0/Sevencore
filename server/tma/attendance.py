@@ -85,6 +85,34 @@ def parse_days(raw) -> set[str]:
     return out
 
 
+def own_times(emp: dict) -> dict[str, tuple[dtime, dtime]]:
+    """Working days with their own hours (employees.shift_times), e.g. a Saturday 19:00-04:00 in a
+    17:00-02:00 week. Days off and days equal to the main shift are left out."""
+    raw = emp.get("shift_times")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = None
+    if not isinstance(raw, dict):
+        return {}
+    main = (hhmm(emp.get("shift_start_time")), hhmm(emp.get("shift_end_time")))
+    days = parse_days(emp.get("shift_days"))
+    out = {}
+    for key, item in raw.items():
+        if key in days and isinstance(item, dict):
+            s, e = hhmm(item.get("start")), hhmm(item.get("end"))
+            if s and e and s != e and (s, e) != main:
+                out[key] = (s, e)
+    return out
+
+
+def day_times(emp: dict, day_key: str) -> tuple[dtime | None, dtime | None]:
+    """The default hours of one weekday: its own hours if it has them, otherwise the main shift."""
+    own = own_times(emp).get(day_key)
+    return own if own else (hhmm(emp.get("shift_start_time")), hhmm(emp.get("shift_end_time")))
+
+
 def is_assigned(emp: dict) -> bool:
     name = (emp.get("shift_name") or "").lower()
     return bool(parse_days(emp.get("shift_days")) and hhmm(emp.get("shift_start_time"))
@@ -125,8 +153,9 @@ class Plan:
 
 
 def plan_for(emp: dict, schedules: dict[date, dict], day: date, tz: ZoneInfo) -> Plan:
-    """The plan for one calendar day: weekly schedule cell first, then the employee's default shift."""
-    default_start, default_end = hhmm(emp.get("shift_start_time")), hhmm(emp.get("shift_end_time"))
+    """The plan for one calendar day: weekly schedule cell first, then the employee's default shift
+    (that weekday's own hours if it has them)."""
+    default_start, default_end = day_times(emp, DAYS[day.weekday()])
     week = schedules.get(monday(day))
     cell = (week or {}).get(DAYS[day.weekday()]) if week else None
     if isinstance(cell, str):

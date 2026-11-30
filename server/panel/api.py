@@ -72,6 +72,11 @@ def name_of(emp: dict | None) -> str:
     return " ".join(p for p in (emp.get("first_name"), emp.get("last_name")) if p) or str(emp.get("telegram_id"))
 
 
+def own_times(emp: dict) -> dict:
+    """Working days whose hours differ from the main shift: {"saturday": {"start": "19:00", "end": "04:00"}}."""
+    return {d: {"start": a.strftime("%H:%M"), "end": b.strftime("%H:%M")} for d, (a, b) in att.own_times(emp).items()}
+
+
 def shift_label(emp: dict) -> str | None:
     if not att.is_assigned(emp):
         return None
@@ -503,7 +508,7 @@ class Panel:
             day = p["days"][0]
             face = faces.get(tg)
             rows.append({**self.emp_brief(e), "days": sorted(att.parse_days(e.get("shift_days")), key=att.DAYS.index),
-                         "start": e.get("shift_start_time"), "end": e.get("shift_end_time"),
+                         "start": e.get("shift_start_time"), "end": e.get("shift_end_time"), "times": own_times(e),
                          "joined": e.get("created_at"), "face": {"enrolled_at": face["enrolled_at"], "checks": face.get("checks")}
                          if face else None, "today": day, "manager": by_mgr.get(tg)})
         return {"ok": True, "rows": rows}
@@ -542,6 +547,7 @@ class Panel:
         return {"ok": True, "employee": {**self.emp_brief(emp), "first_name": emp.get("first_name"),
                                          "last_name": emp.get("last_name"), "joined": emp.get("created_at"),
                                          "start": emp.get("shift_start_time"), "end": emp.get("shift_end_time"),
+                                         "times": own_times(emp),
                                          "days": sorted(att.parse_days(emp.get("shift_days")), key=att.DAYS.index),
                                          "assigned": att.is_assigned(emp), "manager_id": manager_id},
                 "face": face, "month": month, "days": p["days"], "totals": p["totals"], "marks": marks,
@@ -610,7 +616,8 @@ class Panel:
             raise ApiError("bad_shift")
         tg = int(emp["telegram_id"])
         if shift.get("clear"):
-            patch.update(shift_name="Shift Unassigned", shift_start_time=None, shift_end_time=None, shift_days=[])
+            patch.update(shift_name="Shift Unassigned", shift_start_time=None, shift_end_time=None, shift_days=[],
+                         shift_times={})
             days, start, end = set(), None, None
         else:
             start, end = str(shift.get("start", "")), str(shift.get("end", ""))
@@ -619,8 +626,21 @@ class Panel:
                 raise ApiError("bad_time")
             if not days:
                 raise ApiError("no_days")
+            # per-day hours: only working days, only when different from the main shift
+            times = shift.get("times") or {}
+            if not isinstance(times, dict):
+                raise ApiError("bad_time")
+            own = {}
+            for d, t in times.items():
+                if d not in att.DAYS or not isinstance(t, dict):
+                    raise ApiError("bad_time")
+                a, b = str(t.get("start", "")), str(t.get("end", ""))
+                if not HHMM.match(a) or not HHMM.match(b) or a == b:
+                    raise ApiError("bad_time", day=d)
+                if d in days and (a, b) != (start, end):
+                    own[d] = {"start": a, "end": b}
             patch.update(shift_name=f"Smena ({start} – {end})", shift_start_time=start, shift_end_time=end,
-                         shift_days=[d for d in att.DAYS if d in days])
+                         shift_days=[d for d in att.DAYS if d in days], shift_times=own)
         now = self.now()
         today = now.date()
         todays = await self.data.logs(datetime.combine(today, time(), self.rules.tz) - timedelta(hours=4), now, [tg])
@@ -765,8 +785,10 @@ class Panel:
                 differs = base.status != info["plan"] or (base.start and base.start.strftime("%H:%M")) != info["start"] \
                     or (base.end and base.end.strftime("%H:%M")) != info["end"]
                 cells.append({**info, "override": bool(raw.get("status")) and bool(differs), "note": raw.get("note") or "",
-                              "editable": can_past or d >= now.date()})
-            rows.append({**self.emp_brief(e), "assigned": att.is_assigned(e), "cells": cells,
+                              "editable": can_past or d >= now.date(),
+                              "base": {"plan": base.status, "start": base.start.strftime("%H:%M") if base.start else None,
+                                       "end": base.end.strftime("%H:%M") if base.end else None}})
+            rows.append({**self.emp_brief(e), "assigned": att.is_assigned(e), "times": own_times(e), "cells": cells,
                          "totals": {"planned_min": sum(self.plan_minutes(c) for c in cells), "worked_min": p["totals"]["worked_min"]}})
         return {"ok": True, "week": week.isoformat(), "days": [d.isoformat() for d in days], "today": now.date().isoformat(),
                 "groups": await self.groups(), "rows": rows}

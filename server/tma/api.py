@@ -554,7 +554,7 @@ class MiniApp:
             for b in before:
                 new = {**b, **body}
                 if all(att.parse_days(new.get(f)) == att.parse_days(b.get(f)) if f == "shift_days" else new.get(f) == b.get(f)
-                       for f in fields):
+                       for f in fields) and att.own_times(new) == att.own_times(b):
                     continue
                 if not att.is_assigned(new):
                     messages.append((int(b["telegram_id"]), "shift_removed", {}))
@@ -570,7 +570,7 @@ class MiniApp:
                     "start": start.strftime("%H:%M"), "end": end.strftime("%H:%M"),
                     "in_open": (base - timedelta(minutes=r.early_min)).strftime("%H:%M"), "in_close": in_close.strftime("%H:%M"),
                     "out_close": (stop + timedelta(minutes=r.checkout_window_min)).strftime("%H:%M"),
-                    "_days": att.parse_days(new.get("shift_days"))}))
+                    "_days": att.parse_days(new.get("shift_days")), "_own": att.own_times(new)}))
         for tg, key, kw in messages:
             lang = pick(self.langs.get(tg))
             kw = dict(kw)
@@ -580,6 +580,13 @@ class MiniApp:
             if "_days" in kw:
                 names, days = tx(lang, "days_short").split(","), kw.pop("_days")
                 kw["days"] = ", ".join(names[i] for i, d in enumerate(att.DAYS) if d in days)
+            own = kw.pop("_own", None)
+            text = tx(lang, key, **kw)
+            if own:     # working days with their own hours, e.g. "Sh 19:00 – 04:00"
+                names = tx(lang, "days_short").split(",")
+                text += "\n" + tx(lang, "shift_own", list=", ".join(
+                    f"{names[att.DAYS.index(d)]} <b>{a:%H:%M} – {e:%H:%M}</b>" for d, (a, e) in
+                    sorted(own.items(), key=lambda x: att.DAYS.index(x[0]))))
             log.info("panel change -> %s: %s", tg, key)
-            await self.bot.notify(tg, tx(lang, key, **kw), lang)
+            await self.bot.notify(tg, text, lang)
 

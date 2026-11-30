@@ -4,14 +4,14 @@ import { t } from "../i18n/index.js";
 import { app, call } from "../store.js";
 import { thisMonth, monthName, addMonth, today, weekday, hhmm, hm, hrs, pct, words, dmy, dayOf, dd } from "../time.js";
 import { icon } from "../ui/icons.js";
-import { avatar, status, action, weekDots, empty, loader, deptSelect, searchBox, pills, groupSelect, groupOf, groupTag } from "../ui/kit.js";
+import { avatar, status, action, weekDots, empty, loader, deptSelect, searchBox, pills, groupSelect, groupOf, groupTag, ownTimes } from "../ui/kit.js";
 import { pickGroup } from "../ui/groups.js";
 import { confirm, toast, errorText, lightbox } from "../ui/overlay.js";
 import { forgetPeople } from "../ui/palette.js";
 import { addMark, editMark, closeShift, dropRoster } from "./marks.js";
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-const PRESETS = [["09:00", "18:00"], ["08:00", "17:00"], ["10:00", "19:00"], ["16:00", "02:00"], ["02:00", "16:00"]];
+const PRESETS = [["09:00", "18:00"], ["08:00", "17:00"], ["10:00", "19:00"], ["17:00", "02:00"], ["17:00", "03:00"], ["19:00", "04:00"], ["02:00", "16:00"]];
 
 export async function page(ctx) {
   ctx.title(t("k_team"), t("nav_team"));
@@ -56,7 +56,8 @@ export async function page(ctx) {
           h("span", { class: ["fid", r.face && "on"], title: r.face ? t("face_on") : t("face_off") }, icon("scan", 12))),
         h("div", { class: "nm" }, h("b", { title: r.name }, r.name), h("small", {}, r.username ? "@" + r.username : String(r.telegram_id)))),
       h("div", { class: "mid" },
-        r.shift ? h("div", {}, h("div", { class: "sh" }, r.shift), weekDots(r.days)) : h("span", { class: "st late" }, t("no_shift")),
+        r.shift ? h("div", { class: "shw" }, h("div", { class: "sh" }, r.shift), weekDots(r.days),
+          ownTimes(r.times) ? h("small", { class: "own", title: t("own_time") }, ownTimes(r.times)) : null) : h("span", { class: "st late" }, t("no_shift")),
         duty ? h("span", { class: "st duty" }, `${t("on_shift")} · ${d.first_in || ""}`) : status(d.status || "none", d.first_in && d.status !== "absent" ? d.first_in : "")),
       h("div", { class: "foot" },
         h("span", { class: "tags" }, h("span", { class: "dept" }, r.department || "—"),
@@ -118,7 +119,8 @@ function member(tg, ctx, onClosed, onChanged) {
           h("code", { title: t("copy"), onclick: () => { try { navigator.clipboard.writeText(String(e.telegram_id)); toast(t("copied")); } catch (x) { /* ignore */ } } }, e.telegram_id),
           d.face ? h("span", { class: "face on" }, icon("scan", 14), "Face ID") : h("span", { class: "face" }, icon("scan", 14), t("face_off"))),
         h("div", { class: "meta" },
-          e.assigned ? [h("b", { class: "n", style: { color: "var(--tx)" } }, e.shift), weekDots(e.days)] : h("span", { class: "st late" }, t("no_shift")),
+          e.assigned ? [h("b", { class: "n", style: { color: "var(--tx)" } }, e.shift), weekDots(e.days),
+            ownTimes(e.times) ? h("span", { class: "n sig", style: { fontSize: "12px" } }, ownTimes(e.times)) : null] : h("span", { class: "st late" }, t("no_shift")),
           d.on_duty ? h("span", { class: "st duty" }, `${t("on_shift")} · ${hhmm(d.on_duty.since)}`) : null)),
       h("div", { class: "row", style: { alignSelf: "flex-start" } },
         d.on_duty && app.perms.marks ? h("button", { class: "btn warn sm", onclick: () => closeShift(e, changed) }, icon("out", 14), t("close_shift")) : null,
@@ -182,17 +184,47 @@ function member(tg, ctx, onClosed, onChanged) {
     const s = h("input", { class: "in", type: "time", value: (e.start || "09:00").slice(0, 5) });
     const en = h("input", { class: "in", type: "time", value: (e.end || "18:00").slice(0, 5) });
     const picked = new Set(e.assigned ? e.days : DAYS.slice(0, 5));
-    const dayBtns = h("div", { class: "days" });
+    const own = {};                               // working days with their own hours: day -> { start, end }
+    for (const [k, v] of Object.entries(e.times || {})) own[k] = { ...v };
     const presetRow = h("div", { class: "chips" });
     const windows = h("div", { class: "hint sig" });
-    const shiftTime = (v, m) => { const [a, b] = v.split(":").map(Number); const x = ((a * 60 + b + m) % 1440 + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+    const weekRows = h("div", { class: "wkrows" });
+    const names = t("dow").split(",");
+    const mins = v => { const [a, b] = v.split(":").map(Number); return a * 60 + b; };
+    const span = (a, b) => { const m = mins(b) - mins(a); return m > 0 ? m : m + 1440; };
+    const shiftTime = (v, m) => { const x = ((mins(v) + m) % 1440 + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+
+    // one row per weekday: work / day off, and its hours (the main shift unless changed for this day)
+    function dayRow(k, i) {
+      const on = picked.has(k);
+      const toggle = h("button", { type: "button", class: ["wd", on && "on"], title: on ? t("p_scheduled") : t("p_off"),
+        onclick: () => { on ? picked.delete(k) : picked.add(k); paintWeek(); } }, names[i]);
+      if (!on) return h("div", { class: "wr off" }, toggle, h("span", { class: "woff" }, t("p_off")));
+      const cur = own[k] || { start: s.value, end: en.value };
+      const a = h("input", { class: "in", type: "time", value: cur.start, "aria-label": `${names[i]} ${t("start")}` });
+      const b = h("input", { class: "in", type: "time", value: cur.end, "aria-label": `${names[i]} ${t("end")}` });
+      const status = h("span", { class: "wst" });
+      const reset = h("button", { type: "button", class: "ib", title: t("reset_main"), onclick: () => { delete own[k]; paintWeek(); } }, icon("loop", 14));
+      const row = h("div", { class: "wr" }, toggle, a, h("span", { class: "t3" }, "→"), b, status, reset);
+      const sync = () => {
+        if (a.value && b.value && a.value !== b.value && (a.value !== s.value || b.value !== en.value)) own[k] = { start: a.value, end: b.value };
+        else delete own[k];
+        row.classList.toggle("own", !!own[k]);
+        reset.hidden = !own[k];
+        status.textContent = a.value && b.value && a.value !== b.value ? `${hm(span(a.value, b.value))} · ${own[k] ? t("own_time") : t("main_short")}` : "";
+      };
+      a.oninput = sync; b.oninput = sync;
+      sync();
+      return row;
+    }
+    function paintWeek() { mount(weekRows, DAYS.map(dayRow)); }
+
     const refreshUi = () => {
-      mount(dayBtns, DAYS.map((k, i) => h("button", { class: picked.has(k) ? "on" : "", onclick: () => { picked.has(k) ? picked.delete(k) : picked.add(k); refreshUi(); } },
-        t("dow").split(",")[i])));
       mount(presetRow, PRESETS.map(([a, b]) => h("button", { class: s.value === a && en.value === b ? "on" : "", onclick: () => { s.value = a; en.value = b; refreshUi(); } },
         h("b", {}, `${a} – ${b}`), h("small", {}, +b.slice(0, 2) < +a.slice(0, 2) ? t("p_night") : +b.slice(0, 2) - +a.slice(0, 2) > 10 ? t("p_long") : t("p_day")))));
       windows.textContent = s.value && en.value ? t("windows", { a: shiftTime(s.value, -r.early_min), b: shiftTime(s.value, r.late_max_min), c: en.value,
         d: shiftTime(en.value, r.checkout_window_min) }) : "";
+      paintWeek();
     };
     s.oninput = refreshUi; en.oninput = refreshUi;
     refreshUi();
@@ -208,13 +240,16 @@ function member(tg, ctx, onClosed, onChanged) {
     return h("div", { class: "form" },
       groupRow,
       h("div", { class: "fld" }, h("span", {}, t("presets")), presetRow),
-      h("div", { class: "row" }, h("label", { class: "fld" }, h("span", {}, t("start")), s), h("label", { class: "fld" }, h("span", {}, t("end")), en)),
-      h("div", { class: "fld" }, h("span", {}, t("work_days")), dayBtns),
+      h("div", { class: "fld" }, h("span", {}, t("main_time")),
+        h("div", { class: "row" }, h("label", { class: "fld" }, h("span", {}, t("start")), s), h("label", { class: "fld" }, h("span", {}, t("end")), en))),
       windows,
+      h("div", { class: "fld" }, h("span", {}, t("week_plan")), weekRows, h("small", { class: "t3", style: { fontSize: "12.5px" } }, t("week_hint"))),
       h("div", { class: "row" },
         h("button", { class: "btn go", onclick: async () => {
+          const days = DAYS.filter(k => picked.has(k));
+          const times = Object.fromEntries(Object.entries(own).filter(([k]) => picked.has(k)));
           try {
-            const res = await call(`/api/panel/employees/${tg}`, { method: "PATCH", body: { shift: { start: s.value, end: en.value, days: DAYS.filter(k => picked.has(k)) } } });
+            const res = await call(`/api/panel/employees/${tg}`, { method: "PATCH", body: { shift: { start: s.value, end: en.value, days, times } } });
             toast(t(res.shift_note === "from_tomorrow" ? "shift_tomorrow" : "shift_today")); changed();
           } catch (x) { toast(errorText(x), true); }
         } }, icon("check", 16), t("save_shift")),

@@ -84,4 +84,7 @@ export default {
   groups_hint: "Schedule, team, journal, insights and Excel are split by these groups. Renaming keeps the people in the group; removing a group moves its people to “No group”.",
   group_drop_q: "Remove the group “{g}”? {n} people will have no group.", up: "Up", down: "Down",
   e_bad_group: "Choose a group", e_bad_group_name: "Invalid group name (1–40 characters)", e_group_exists: "This group already exists", e_bad_groups: "Invalid group list",
+  main_time: "Main hours (all working days)", week_plan: "Each day", own_time: "other hours", main_short: "main",
+  reset_main: "Back to the main hours",
+  week_hint: "Tap a day to make it a working day or a day off. Change its hours and only that weekday uses them every week (e.g. Saturday 19:00–04:00). For a single date, use the Schedule.",
 };

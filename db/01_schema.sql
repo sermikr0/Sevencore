@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS employees (
 -- Shift group (Day Shift, Night Shift, ...): the panel splits the schedule and reports by it.
 -- The list of groups lives in system_settings (key 'shift_groups').
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS shift_group text;
+-- Working days whose hours differ from the main shift: {"saturday": {"start": "19:00", "end": "04:00"}}.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS shift_times jsonb;
 
 CREATE TABLE IF NOT EXISTS managers (
     id                    text PRIMARY KEY DEFAULT ('mgr-' || gen_random_uuid()),

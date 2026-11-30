@@ -206,6 +206,34 @@ def main() -> int:
         r = admin.put(f"/api/panel/schedule/{E1}/{nxt.isoformat()}", json={"status": "scheduled", "start": "25:00", "end": "20:00"})
         check("bad time refused", r.status_code == 400, r.text)
 
+        print("per-day hours")
+        six = DAYS + ["saturday"]
+        r = mgr.patch(f"/api/panel/employees/{E1}", json={"shift": {"start": "17:00", "end": "02:00", "days": six,
+                      "times": {"saturday": {"start": "19:00", "end": "04:00"}, "friday": {"start": "17:00", "end": "02:00"},
+                                "sunday": {"start": "10:00", "end": "12:00"}}}})
+        emp = db.get("/employees", params={"telegram_id": f"eq.{E1}", "select": "shift_start_time,shift_times"}).json()[0]
+        check("saturday 19:00-04:00 saved; same-as-main and day-off hours dropped",
+              r.status_code == 200 and emp["shift_times"] == {"saturday": {"start": "19:00", "end": "04:00"}}, (r.text, emp))
+        sch = admin.get("/api/panel/schedule", params={"week": nxt.isoformat(), "q": "Test1"}).json()["rows"][0]
+        fri, sat = sch["cells"][4], sch["cells"][5]
+        check("schedule: friday 17:00-02:00, saturday 19:00-04:00 (not an override)",
+              (fri["start"], fri["end"], sat["start"], sat["end"], sat["override"]) == ("17:00", "02:00", "19:00", "04:00", False), (fri, sat))
+        check("schedule cell carries the day's usual hours", sat["base"] == {"plan": "scheduled", "start": "19:00", "end": "04:00"}, sat.get("base"))
+        check("row lists the days with own hours", sch["times"] == {"saturday": {"start": "19:00", "end": "04:00"}}, sch.get("times"))
+        det = admin.get(f"/api/panel/employees/{E1}").json()["employee"]
+        check("employee detail has own hours", det["times"] == {"saturday": {"start": "19:00", "end": "04:00"}}, det.get("times"))
+        sat_day = (nxt + timedelta(days=3)).isoformat()
+        admin.put(f"/api/panel/schedule/{E1}/{sat_day}", json={"status": "scheduled", "start": "20:00", "end": "05:00"})
+        cell = admin.get("/api/panel/schedule", params={"week": nxt.isoformat(), "q": "Test1"}).json()["rows"][0]["cells"][5]
+        check("one-date change on top of the weekly hours", (cell["start"], cell["override"]) == ("20:00", True), cell)
+        admin.put(f"/api/panel/schedule/{E1}/{sat_day}", json={"status": "default"})
+        r = admin.patch(f"/api/panel/employees/{E1}", json={"shift": {"start": "17:00", "end": "02:00", "days": six,
+                        "times": {"saturday": {"start": "19:00", "end": "19:00"}}}})
+        check("bad per-day hours refused", r.status_code == 400 and r.json()["error"] == "bad_time", r.text)
+        r = admin.patch(f"/api/panel/employees/{E1}", json={"shift": {"start": "10:00", "end": "19:00", "days": DAYS + ["saturday"]}})
+        emp = db.get("/employees", params={"telegram_id": f"eq.{E1}", "select": "shift_times"}).json()[0]
+        check("saving without per-day hours clears them", r.status_code == 200 and emp["shift_times"] == {}, (r.text, emp))
+
         print("shift groups")
         groups = admin.get("/api/panel/me").json()["groups"]
         check("groups listed for the panel", isinstance(groups, list) and len(groups) >= 1, groups)

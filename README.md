@@ -22,7 +22,7 @@ telefonda pastki tab paneli. Shriftlar: Geist, Geist Mono, Instrument Serif. Til
 |---|---|
 | Jonli | Bugungi davomat halqasi (vaqtida / kechikdi / kelmadi / kutilmoqda), ko'rsatkich plitkalari, **smenalar chizig'i** (reja va haqiqiy ish soatlar bo'yicha, "hozir" chizig'i bilan), jonli oqim (yuz rasmlari bilan), kelmaganlar, 7 kunlik ustunlar |
 | Jurnal | Kunlarga guruhlangan barcha belgilar; davr, bo'lim, amal, qidiruv; belgi qo'shish / tuzatish / o'chirish; CSV |
-| Xodimlar | Kartochkalar (smena, ish kunlari, bugungi holat, Face ID). Xodim o'ng tomondan ochiladi: oy xaritasi, belgilar, smena berish, suratlar, profil (bo'lim, menejer, Face ID, o'chirish), smenani yopish |
+| Xodimlar | Kartochkalar (smena, ish kunlari, boshqa vaqtli kunlar, bugungi holat, Face ID). Xodim o'ng tomondan ochiladi: oy xaritasi, belgilar, **smena** (asosiy vaqt + har bir kun: ish/dam va o'z soati, masalan 5 kun 17:00–02:00, shanba 19:00–04:00), suratlar, profil (bo'lim, menejer, Face ID, o'chirish), smenani yopish |
 | Jadval | Hafta, **smena guruhlari bo'yicha alohida** (Day Shift · Night Shift · Amazon Shift · Guruhsiz; yuqorida tablar); har kun — ish (boshqa soatlar), dam, kasal, ta'til, standart; o'tgan kunlarda haqiqiy kelish; nom ostidagi tugma — xodimni boshqa guruhga o'tkazish |
 | Tahlil | Oy yoki oraliq: davomat ulushi (donut), kunlar bo'yicha ustunlar, ko'p kechikkanlar, reyting, xodim × kun xaritasi; Excel |
 | Sozlamalar | Kirish huquqlari, smena guruhlari (qo'shish, nomini o'zgartirish, tartib, o'chirish), qoidalar, bot (passkey — faqat `REQUIRE_PASSKEY=1` bo'lsa) |
@@ -52,7 +52,8 @@ ro'yxatdan o'tishdan oldingi kunlar hisobga kirmaydi, avtomatik check-out smena 
 Bot: **@sevencheckin_bot** (token faqat `BOT_TOKEN` muhit o'zgaruvchisida).
 
 1. Xodim botni ochadi → ilova. Birinchi marta: ism, familiya, bo'lim va Face ID (kameraga bir marta qaraydi). Passkey so'ralmaydi.
-2. Menejer yoki admin panelda smena beradi (Xodimlar → xodim → Smena).
+2. Menejer yoki admin panelda smena beradi (Xodimlar → xodim → Smena): asosiy vaqt va har bir hafta kuni uchun
+   alohida vaqt (`employees.shift_times`, har hafta takrorlanadi). Bitta sanani o'zgartirish — Jadval.
 3. Har kuni o'rtadagi doira bosiladi: kameraga bir qarash (Face ID) va joylashuv tekshiriladi, server check-in yoki
    check-out'ni o'zi tanlaydi.
 

@@ -84,4 +84,7 @@ export default {
   groups_hint: "Jadval, xodimlar, jurnal, tahlil va Excel shu guruhlar bo'yicha ajratiladi. Nomini o'zgartirsangiz xodimlar guruhda qoladi; guruhni o'chirsangiz, uning xodimlari «Guruhsiz»ga o'tadi.",
   group_drop_q: "«{g}» guruhi o'chirilsinmi? Undagi {n} kishi «Guruhsiz»ga o'tadi.", up: "Yuqoriga", down: "Pastga",
   e_bad_group: "Guruhni tanlang", e_bad_group_name: "Guruh nomi noto'g'ri (1–40 belgi)", e_group_exists: "Bunday guruh bor", e_bad_groups: "Guruhlar ro'yxati noto'g'ri",
+  main_time: "Asosiy vaqt (hamma ish kunlari)", week_plan: "Har bir kun", own_time: "boshqa vaqt", main_short: "asosiy",
+  reset_main: "Asosiy vaqtga qaytarish",
+  week_hint: "Kun nomini bosing — ish yoki dam. Soatini o'zgartirsangiz, faqat shu kun har hafta boshqa vaqtda bo'ladi (masalan, shanba 19:00–04:00). Bitta sanani o'zgartirish uchun — Jadval.",
 };

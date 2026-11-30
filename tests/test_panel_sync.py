@@ -221,6 +221,17 @@ def part_b() -> None:
                                                          "shift_start_time": "15:00", "shift_end_time": "00:00",
                                                          "shift_days": ["monday"]}], {"first_name": "B", "department": "HOS"}))
     check("name/department edit -> no message", len(bot.sent) == n, bot.sent[n:])
+    six = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    night = {**emp_before[0], "shift_name": "Custom (17:00 – 02:00)", "shift_start_time": "17:00", "shift_end_time": "02:00",
+             "shift_days": six, "shift_times": {}}
+    run(m.panel_changed("admin", "employees", "PATCH", [night], {"shift_times": {"saturday": {"start": "19:00", "end": "04:00"}}}))
+    msg = bot.sent[-1][1]
+    check("only a weekday's own hours changed -> message lists 'Sh 19:00 – 04:00'",
+          "17:00 – 02:00" in msg and "Sh <b>19:00 – 04:00</b>" in msg, msg)
+    n = len(bot.sent)
+    run(m.panel_changed("admin", "employees", "PATCH", [{**night, "shift_times": {"saturday": {"start": "19:00", "end": "04:00"}}}],
+                        {"shift_times": {"saturday": {"start": "19:00", "end": "04:00"}}, "updated_at": "x"}))
+    check("same own hours again -> no message", len(bot.sent) == n, bot.sent[n:])
     m.langs[6] = "ru"
     run(m.panel_changed("manager", "attendance_logs", "DELETE", [{**before[0], "telegram_id": 6}], None))
     check("message in the employee's language (ru)", "Менеджер" in bot.sent[-1][1], bot.sent[-1])

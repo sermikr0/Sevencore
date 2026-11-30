@@ -4,7 +4,7 @@ import { t } from "../i18n/index.js";
 import { app, call } from "../store.js";
 import { today, monday, shift, dow, dd, dmy, hrs } from "../time.js";
 import { icon } from "../ui/icons.js";
-import { who, empty, loader, deptSelect, searchBox, pills, groupOf, groupTag, NO_GROUP } from "../ui/kit.js";
+import { who, empty, loader, deptSelect, searchBox, pills, groupOf, groupTag, ownTimes, NO_GROUP } from "../ui/kit.js";
 import { dialog, toast } from "../ui/overlay.js";
 import { pickGroup } from "../ui/groups.js";
 
@@ -88,7 +88,7 @@ export async function page(ctx) {
         d.days.map(x => h("th", { class: ["d", x === d.today && "today"] }, dow(x), h("b", {}, dd(x)))),
         h("th", { style: { textAlign: "right" } }, t("hours")))),
       h("tbody", {}, rows.map(r => h("tr", {},
-        h("td", { class: "p" }, h("div", { class: "pcell" }, who(r, { sub: r.assigned ? r.shift : t("no_shift") }),
+        h("td", { class: "p" }, h("div", { class: "pcell" }, who(r, { sub: r.assigned ? [r.shift, ownTimes(r.times)].filter(Boolean).join(" · ") : t("no_shift") }),
           app.groups.length && app.perms.shift ? groupTag(groupOf(r), () => pickGroup(r, () => load().catch(() => {}))) : null)),
         r.cells.map(c => h("td", { class: "c" }, block(r, c, d.today))),
         h("td", { class: "h" }, h("b", { class: "n" }, hrs(r.totals.planned_min)), h("div", { class: "n t3", style: { fontSize: "11.5px" } }, `✓ ${hrs(r.totals.worked_min)}`))))));
@@ -109,7 +109,10 @@ export async function page(ctx) {
     const kinds = ["scheduled", "off", "sick", "vacation", "default"];
     let kind = c.override ? c.plan : "default";
     if (!kinds.includes(kind)) kind = "default";
-    const [ds, de] = (r.shift || "09:00–18:00").split("–");
+    // the day's usual hours (its own hours if the weekday has them, otherwise the main shift)
+    const base = c.base || {};
+    const [ds, de] = base.start ? [base.start, base.end] : (r.shift || "09:00–18:00").split("–");
+    const usual = base.plan === "scheduled" ? `${base.start}–${base.end}` : t("p_" + (base.plan || "none"));
     const s = h("input", { class: "in", type: "time", value: c.override && c.plan === "scheduled" ? c.start : ds });
     const e = h("input", { class: "in", type: "time", value: c.override && c.plan === "scheduled" ? c.end : de });
     const times = h("div", { class: "row" }, h("label", { class: "fld" }, h("span", {}, t("start")), s), h("label", { class: "fld" }, h("span", {}, t("end")), e));
@@ -119,7 +122,7 @@ export async function page(ctx) {
     const paint = () => {
       mount(kindPills, h("div", { class: "pills" }, kinds.map(k => h("button", { class: k === kind ? "on" : "", onclick: () => { kind = k; paint(); } }, t("p_" + k)))));
       times.hidden = kind !== "scheduled";
-      hint.textContent = t("h_" + kind, { shift: r.shift || "" });
+      hint.textContent = t("h_" + kind, { shift: usual });
     };
     paint();
     dialog({ title: `${r.name} · ${dow(c.date)} ${dd(c.date)}`, body: [kindPills, times, h("label", { class: "fld" }, h("span", {}, t("note")), note), hint],
