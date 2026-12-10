@@ -4,6 +4,9 @@
   /app, /app/*          the panel (panel/): overview, attendance, employees, schedule, reports, settings
   /api/panel/*          the panel's JSON API, role and department checked on the server (server/panel/api.py)
   /auth/*               sign-in / sign-out and the Super Admin's accounts + passkey API (accounts.py)
+  /mcp                  read-only MCP server for Claude (integrations/mcp.py)
+  /api/v1/*             read-only REST API, the same queries (integrations/rest.py, integrations/service.py)
+  /oauth/*, /.well-known/oauth-*   sign-in for those two with a panel account (integrations/oauth.py)
   /tma/                 the employees' Telegram Mini App (PUBLIC=1; locally it has its own port, TMA_PORT)
 
 The database (Postgres) is reached only through PostgREST on 127.0.0.1, by this process. The browser never
@@ -33,6 +36,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PANEL = ROOT / "panel"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from accounts import COOKIE, SESSION_TTL, AccountError, Accounts  # noqa: E402
+from integrations.mcp import MCPServer  # noqa: E402
+from integrations.oauth import OAuth  # noqa: E402
+from integrations.rest import RestApi  # noqa: E402
+from integrations.service import Service  # noqa: E402
 from panel.api import Broker, Panel  # noqa: E402
 from panel.data import Data  # noqa: E402
 from tma.api import MiniApp  # noqa: E402
@@ -61,11 +68,17 @@ TMA_HOST = ENV.get("TMA_HOST", "127.0.0.1")
 TMA_PORT = int(ENV.get("TMA_PORT", "8791"))
 TMA_PREFIX = "/tma"
 
-accounts = Accounts(POSTGREST, ENV.get("SESSION_SECRET") or os.urandom(32).hex())
+SECRET = ENV.get("SESSION_SECRET") or os.urandom(32).hex()
+accounts = Accounts(POSTGREST, SECRET)
 broker = Broker()
 miniapp = MiniApp(ENV, ROOT, POSTGREST, broker.announce)
 data = Data(POSTGREST)
 panel = Panel(data, accounts, miniapp, broker)
+# read-only access from outside: OAuth sign-in with a panel account, REST API /api/v1, MCP server /mcp for Claude
+oauth = OAuth(ENV, accounts, data, SECRET)
+service = Service(panel, data, miniapp, ENV)
+mcp_server = MCPServer(service, oauth)
+rest_api = RestApi(service, oauth)
 
 PAGE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; "
@@ -231,6 +244,11 @@ app = Starlette(
         Route("/auth/passkey", passkey_api, methods=["PUT"]),
         Route("/healthz", health),
         *panel.routes,
+        Route("/api/panel/connections", panel.ep(oauth.panel_list)),
+        Route("/api/panel/connections/{id}", panel.ep(oauth.panel_revoke), methods=["DELETE"]),
+        *oauth.routes,
+        *mcp_server.routes,
+        *rest_api.routes,
         Mount("/panel", StaticFiles(directory=PANEL), name="panel"),
     ],
     middleware=[Middleware(BaseHTTPMiddleware, dispatch=common_headers)],
