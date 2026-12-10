@@ -134,6 +134,25 @@ CREATE TABLE IF NOT EXISTS face_profiles (
     last_used_at timestamptz
 );
 
+-- Connections to the read-only API / MCP server (server/integrations/oauth.py): one row per signed-in client
+-- (e.g. Claude). The refresh token is stored only as a hash and rotates on every use. Never exposed through the API.
+CREATE TABLE IF NOT EXISTS oauth_grants (
+    id             text PRIMARY KEY,
+    user_kind      text NOT NULL,            -- admin | manager
+    user_id        text NOT NULL,
+    username       text,
+    client_id_hash text NOT NULL,
+    client_name    text,
+    scope          text,
+    refresh_hash   text NOT NULL,
+    pw             text,                     -- password fingerprint: a new password ends the connection
+    created_at     timestamptz DEFAULT now(),
+    last_used_at   timestamptz,
+    expires_at     timestamptz NOT NULL,
+    revoked_at     timestamptz
+);
+CREATE INDEX IF NOT EXISTS oauth_grants_user ON oauth_grants (user_kind, user_id);
+
 -- PostgREST role (local docker; the cloud uses the database owner, see deploy/run.py). PostgREST listens on
 -- 127.0.0.1 and its only client is the app server, which checks the user's role and department;
 -- the browser never talks to the database.

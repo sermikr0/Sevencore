@@ -1,8 +1,9 @@
-// Settings (admins): people with access, shift groups, the employee passkey (if on), the rules in force, the bot.
+// Settings (admins): people with access, shift groups, the employee passkey (if on), the rules in force, the bot,
+// and Claude: the MCP address to connect and the connections that are open.
 import { h, mount } from "../dom.js";
 import { t } from "../i18n/index.js";
 import { app, call } from "../store.js";
-import { dmy, dayOf } from "../time.js";
+import { dmy, dayOf, hhmm } from "../time.js";
 import { icon } from "../ui/icons.js";
 import { empty, loader, initials } from "../ui/kit.js";
 import { dialog, confirm, toast, errorText } from "../ui/overlay.js";
@@ -11,7 +12,7 @@ export async function page(ctx) {
   ctx.title(t("k_settings"), t("nav_settings"));
   if (app.user.kind !== "admin") { mount(ctx.root, h("div", { class: "card" }, empty(t("e_forbidden"), "shield"))); return {}; }
   let sections = [], sec = new URLSearchParams(location.search).get("s");
-  let cfg = null, users = null;
+  let cfg = null, users = null, conns = null;
   const nav = h("nav", { class: "subnav" });
   const pane = h("div", {}, loader());
   mount(ctx.root,
@@ -21,6 +22,7 @@ export async function page(ctx) {
   async function load() {
     cfg = await call("/api/panel/settings");
     users = app.perms.accounts ? await call("/auth/users") : null;
+    try { conns = await call("/api/panel/connections"); } catch (e) { conns = null; }
     draw();
   }
 
@@ -28,12 +30,43 @@ export async function page(ctx) {
     sections = [...(app.perms.accounts ? [["access", "user", t("sec_access")]] : []),
       ...(app.perms.groups ? [["groups", "layers", t("sec_groups")]] : []),
       ...(app.perms.accounts && cfg.passkey_required ? [["passkey", "key", t("sec_passkey")]] : []),
-      ["rules", "shield", t("sec_rules")], ["bot", "send", t("sec_bot")]];
+      ["rules", "shield", t("sec_rules")], ["bot", "send", t("sec_bot")], ["claude", "plug", t("sec_claude")]];
     if (!sections.some(s => s[0] === sec)) sec = sections[0][0];
     mount(nav, sections.map(([k, ico, label]) => h("button", { class: k === sec ? "on" : "", onclick: () => {
       sec = k; history.replaceState(history.state, "", location.pathname + "?s=" + k); draw();
     } }, icon(ico, 16), label)));
-    mount(pane, { access, groups, passkey, rules, bot }[sec]());
+    mount(pane, { access, groups, passkey, rules, bot, claude }[sec]());
+  }
+
+  // ---- Claude: the MCP address, how to connect, and the open connections (each can be ended here)
+  function claude() {
+    const url = `${location.origin}/mcp`;
+    const rows = conns ? conns.rows : [];
+    const copy = text => { try { navigator.clipboard.writeText(text); toast(t("copied")); } catch (e) { /* ignore */ } };
+    const revoke = async c => {
+      if (!(await confirm(t("cl_revoke_q", { u: c.username, c: c.client || "" }), t("cl_revoke")))) return;
+      try { await call(`/api/panel/connections/${encodeURIComponent(c.id)}`, { method: "DELETE" }); toast(t("cl_revoked")); load(); }
+      catch (e) { toast(errorText(e), true); }
+    };
+    return h("div", { style: { display: "grid", gap: "16px" } },
+      h("div", { class: "card pad", style: { display: "grid", gap: "16px" } },
+        h("div", {}, h("h3", { style: { margin: "0 0 6px" } }, t("cl_h")), h("p", { class: "t2", style: { margin: 0 } }, t("cl_p"))),
+        h("div", { class: "row", style: { flexWrap: "nowrap" } },
+          h("code", { class: "in n", style: { display: "flex", alignItems: "center", flex: "1", overflowX: "auto", whiteSpace: "nowrap" } }, url),
+          h("button", { class: "btn line", onclick: () => copy(url) }, icon("copy", 15), t("copy"))),
+        h("ol", { style: { margin: 0, paddingLeft: "20px", display: "grid", gap: "6px", color: "var(--tx2)" } },
+          [t("cl_s1"), t("cl_s2"), t("cl_s3")].map(s => h("li", {}, s))),
+        h("div", { class: "hint" }, t("cl_scope"))),
+      h("div", { class: "card" },
+        h("div", { class: "chd" }, h("h3", {}, t("cl_conns")), h("span", { class: "tag n" }, rows.length)),
+        rows.length ? h("div", { class: "cbd users" }, rows.map(c => h("div", { class: "u" },
+          h("span", { class: "who" }, h("span", { class: "av sm" }, initials(c.username)),
+            h("span", { class: "nm" }, h("b", {}, c.client || "—"), h("small", {}, "@" + c.username))),
+          h("span", { class: "t3" }, `${t("cl_since")} ${dmy(dayOf(c.created_at))}`),
+          h("span", { class: "t3" }, c.last_used_at ? `${t("cl_last")} ${dmy(dayOf(c.last_used_at))} ${hhmm(c.last_used_at)}` : ""),
+          h("button", { class: "btn sm warn", onclick: () => revoke(c) }, icon("close", 14), t("cl_revoke")))))
+          : empty(conns ? t("cl_none") : t("e_database"), "plug")),
+      h("div", { class: "hint" }, t("cl_api"), " ", h("code", { class: "n" }, `${location.origin}/api/v1`)));
   }
 
   function roleClass(u) { return u.role === "Super Admin" ? "super" : u.role === "Admin" ? "admin" : ""; }
