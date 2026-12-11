@@ -61,7 +61,7 @@ export default {
   rh_admin: "Hamma xodimlar: yuqoridagilar + profil, Face ID, o'chirish, o'tgan kunlar.", rh_super_admin: "Admin + foydalanuvchilar.",
   passkey_hint: "Xodim botda birinchi marta ro'yxatdan o'tayotganda shu kodni kiritadi.", new_passkey: "Yangi passkey", change: "O'zgartirish",
   ru_in: "Check-in", ru_in_v: "smenadan {a} daqiqa oldin ochiladi, boshlangach {b} daqiqada yopiladi",
-  ru_late: "Kechikish", ru_late_v: "boshlanishdan {n} daqiqa o'tgach", ru_out: "Check-out", ru_out_v: "smena tugaganda ochiladi, {n} daqiqa ochiq",
+  ru_late: "Kechikish", ru_late_v: "boshlanishdan {n} daqiqa o'tgach; kechikish shu paytdan hisoblanadi", ru_out: "Check-out", ru_out_v: "smena tugaganda ochiladi, {n} daqiqa ochiq",
   ru_missed: "Check-out qilinmasa", ru_missed_v: "smena oxirida avtomatik yopiladi, xodimga xabar boradi",
   ru_area: "Hudud", ru_area_v: "ofisdan {r} m", ru_face: "Yuz", ru_face_live: "Face ID + bosh burish", ru_gap: "Belgilar orasida", ru_gap_v: "kamida {n} daqiqa",
   ru_reg: "Ro'yxatdan o'tish", ru_reg_pk: "passkey bilan", ru_reg_open: "passkeysiz: ism-familiya, bo'lim va Face ID",

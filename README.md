@@ -46,7 +46,7 @@ Paneldagi har bir o'zgarish (belgi qo'shish/tahrirlash/o'chirish, majburiy check
 bot orqali xabar qilinadi va uning ilovasi darhol yangi holatni ko'rsatadi.
 
 Hisobot qoidalari Mini App bilan bir xil (`server/panel/reports.py`): check-in o'z smenasiga tegishli bo'ladi
-(2 soat oldin ham), kechikish = boshlanishdan 5 daqiqadan keyin, check-in yopilgach kelmagan kun = kelmadi,
+(2 soat oldin ham), kechikish = boshlanishdan 15 daqiqadan keyin (va shu paytdan hisoblanadi: 17:00 smena, 17:20 = 5 daqiqa), check-in yopilgach kelmagan kun = kelmadi,
 ro'yxatdan o'tishdan oldingi kunlar hisobga kirmaydi, avtomatik check-out smena oxirida yopadi.
 
 ## Claude (MCP) va API
@@ -94,7 +94,7 @@ Bot: **@sevencheckin_bot** (token faqat `BOT_TOKEN` muhit o'zgaruvchisida).
 |---|---|---|
 | Check-in ochiladi | smenadan 2 soat oldin | `CHECKIN_EARLY_MIN=120` |
 | Check-in yopiladi | boshlangandan 15 daqiqa keyin (kechroq — menejer qo'lda qo'shadi) | `CHECKIN_LATE_MAX_MIN=15` |
-| Kechikish | 5 daqiqadan keyin | `LATE_GRACE_MIN=5` |
+| Kechikish | 15 daqiqadan keyin, kechikish shu paytdan hisoblanadi (17:00 smena: 17:15 — vaqtida, 17:20 — 5 daqiqa) | `LATE_GRACE_MIN=15` |
 | Check-out | smena tugaganda ochiladi, 2 soat ochiq | `CHECKOUT_EARLY_MIN=0`, `CHECKOUT_WINDOW_MIN=120` |
 | Check-out qilinmasa | smena oxirida avtomatik yopiladi, xodimga xabar | `AUTO_CLOSE=1` |
 | Hudud | ofis 41.279986, 69.251817 atrofida 300 m, check-in ham check-out ham | `GEOFENCE_*`, `CHECKOUT_GEOFENCE=1`, `GPS_ALLOWANCE_M=0` |

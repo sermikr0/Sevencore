@@ -84,7 +84,7 @@ class MiniApp:
             late_max_min=int(env.get("CHECKIN_LATE_MAX_MIN", "15")),
             checkout_early_min=int(env.get("CHECKOUT_EARLY_MIN", "0")),
             checkout_window_min=int(env.get("CHECKOUT_WINDOW_MIN", "120")),
-            late_grace_min=int(env.get("LATE_GRACE_MIN", "5")),
+            late_grace_min=int(env.get("LATE_GRACE_MIN", "15")),
             min_gap_min=int(env.get("MIN_GAP_MIN", "2")),
             lat=float(env.get("GEOFENCE_LAT", "41.280101")),
             lng=float(env.get("GEOFENCE_LNG", "69.251403")),

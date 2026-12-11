@@ -61,7 +61,7 @@ export default {
   rh_admin: "Everyone: the above + profile, Face ID, removal, past days.", rh_super_admin: "Admin + users.",
   passkey_hint: "People enter this code once, when they register in the bot.", new_passkey: "New passkey", change: "Change",
   ru_in: "Check-in", ru_in_v: "opens {a} min before the shift, closes {b} min after it starts",
-  ru_late: "Late", ru_late_v: "after {n} min from the start", ru_out: "Check-out", ru_out_v: "opens at the shift end, open {n} min",
+  ru_late: "Late", ru_late_v: "after {n} min from the start; counted from that point", ru_out: "Check-out", ru_out_v: "opens at the shift end, open {n} min",
   ru_missed: "No check-out", ru_missed_v: "closed automatically at the shift end; the person is told",
   ru_area: "Area", ru_area_v: "{r} m around the office", ru_face: "Face", ru_face_live: "Face ID + head turn", ru_gap: "Between marks", ru_gap_v: "at least {n} min",
   ru_reg: "Registration", ru_reg_pk: "with the passkey", ru_reg_open: "no passkey: name, department and Face ID",

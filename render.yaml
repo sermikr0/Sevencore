@@ -53,8 +53,8 @@ services:
         value: "0"
       - key: CHECKOUT_WINDOW_MIN  # and stays open 2 h
         value: "120"
-      - key: LATE_GRACE_MIN       # "late" after 5 min (Mini App and panel reports)
-        value: "5"
+      - key: LATE_GRACE_MIN       # on time until 15 min after the start; late minutes count from there (17:20 -> 5)
+        value: "15"
       - key: MIN_GAP_MIN
         value: "2"
       - key: FACE_THRESHOLD

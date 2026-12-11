@@ -12,7 +12,8 @@ Rules (all decided on the server):
     the day they started; one check-in per shift;
   * check-out opens at the shift end (minus CHECKOUT_EARLY_MIN) and stays open CHECKOUT_WINDOW_MIN
     minutes; after that the check-out is "missed" and the next check-in window is waited for;
-  * late = minutes after the start beyond the grace period;
+  * late only after the grace period (LATE_GRACE_MIN, 15), and the late minutes count from its end:
+    start 17:00 -> 17:15 is on time, 17:20 is 5 minutes late;
   * the panel's "System Auto Check-Out (10h)" rows are not real check-outs and are ignored here;
   * a check-in outside any planned shift (added by an admin) stays open for 10 h;
   * two marks less than MIN_GAP minutes apart are refused (double taps).
@@ -43,7 +44,7 @@ class Rules:
     late_max_min: int = 15             # check-in closes this long after the start (< 0: open until the end)
     checkout_early_min: int = 0
     checkout_window_min: int = 120
-    late_grace_min: int = 5
+    late_grace_min: int = 15           # on time until start + grace; late minutes count from there
     min_gap_min: int = 2
     lat: float = 41.280101
     lng: float = 69.251403
@@ -133,6 +134,11 @@ def distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 def minutes(delta: timedelta) -> int:
     return int(delta.total_seconds() // 60)
+
+
+def late_minutes(ts: datetime, start: datetime, rules: Rules) -> int:
+    """Minutes late, counted from the end of the grace period (start 17:00, grace 15: 17:15:59 -> 0, 17:20 -> 5)."""
+    return max(0, minutes(ts - start) - rules.late_grace_min)
 
 
 @dataclass
@@ -269,7 +275,7 @@ def evaluate(emp: dict, logs: list[dict], schedules: dict[date, dict], now: date
                 state["blocked"].update(opens=opens.strftime("%H:%M"), opens_at=opens.isoformat())
             state["shift"] = current.public()
             return state
-        late = minutes(now - current.start) if now > current.start + timedelta(minutes=rules.late_grace_min) else 0
+        late = late_minutes(now, current.start, rules)
         state.update(action="check_in", shift=current.public(), late_min=late, until=closes.isoformat(),
                      closes=closes.strftime("%H:%M"))
         return state
@@ -373,7 +379,7 @@ def summaries(emp: dict, logs: list[dict], schedules: dict[date, dict], now: dat
         elif day_marks:
             status = "present"
             first = next((ts for ts, r in day_marks if r["action_type"] == "check_in"), None)
-            if plan.status == "scheduled" and first and first > plan.start + timedelta(minutes=rules.late_grace_min):
+            if plan.status == "scheduled" and first and late_minutes(first, plan.start, rules):
                 status = "late"
         elif d > now.date():
             status = {"scheduled": "planned", "off": "off", "sick": "sick"}.get(plan.status, "none")

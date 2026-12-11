@@ -27,7 +27,7 @@ export async function page(ctx) {
       searchBox(st.q, v => { st.q = v; reload(); })),
     tabs, out,
     h("div", { class: "keys", style: { marginTop: "14px" } },
-      h("span", {}, h("i", { style: { background: "var(--sig)", borderRadius: "50%" } }), t("k_override")),
+      ["off", "sick", "vacation"].map(k => h("span", {}, h("i", { class: "k-" + k }), t("p_" + k))),
       h("span", {}, "✓ ", t("k_actual")),
       h("span", {}, app.perms.schedule_past ? t("k_past_admin") : t("k_past"))));
 
@@ -100,7 +100,7 @@ export async function page(ctx) {
     if (c.status === "present" || c.status === "late") act = `✓ ${c.first_in || ""}${c.status === "late" ? ` +${c.late_min}` : ""}`;
     else if (c.status === "absent") act = t("s_absent");
     else if (c.status === "pending" && c.date === td) act = t("s_pending");
-    return h("button", { class: ["blk", c.plan !== "scheduled" && c.plan, "s-" + c.status, c.override && "ov", c.date === td && "today"],
+    return h("button", { class: ["blk", c.plan !== "scheduled" && c.plan, "s-" + c.status, c.date === td && "today"],
       disabled: !c.editable || !r.assigned, title: c.note || "", onclick: () => edit(r, c) },
       h("div", { class: "p" }, plan), act ? h("div", { class: "a" }, act) : null);
   }
