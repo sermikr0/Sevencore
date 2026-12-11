@@ -152,8 +152,8 @@ def main() -> int:
         db.patch("/employees", params={"telegram_id": f"eq.{A}"},
                  json={"shift_name": "Test Shift", "shift_start_time": start, "shift_end_time": end, "shift_days": days})
         me = call(A, "/api/me").json()
-        check("after the manager assigns a shift -> check_in, 10 min late (closes 15 min after the start)",
-              me["state"]["action"] == "check_in" and me["state"]["late_min"] in (9, 10, 11), me["state"])
+        check("after the manager assigns a shift -> check_in, 10 min after the start is not late (15 min grace)",
+              me["state"]["action"] == "check_in" and me["state"]["late_min"] == 0, me["state"])
 
         # --- location
         r = call(A, "/api/scan", {})
@@ -173,10 +173,10 @@ def main() -> int:
         v = run_scan(A, r.json()["scan"], "p1")
         res = v.get("result") or {}
         check("own face -> check-in done", v.get("stage") == "done" and res.get("action") == "check_in", v)
-        check("late recorded", res.get("late_min", 0) >= 9, res)
+        check("on time recorded (inside the grace)", res.get("late_min", 0) == 0, res)
         logs = db.get("/attendance_logs", params={"telegram_id": f"eq.{A}", "select": "*"}).json()
         check("attendance_logs row (check_in, note, photo, distance 0)",
-              len(logs) == 1 and logs[0]["action_type"] == "check_in" and "late" in logs[0]["note"]
+              len(logs) == 1 and logs[0]["action_type"] == "check_in" and "on time" in logs[0]["note"]
               and logs[0]["photo_url"].startswith("data:image/jpeg") and logs[0]["distance_meters"] == 0, logs)
         r = call(A, "/api/scan", {"location": OFFICE})
         check("immediate second scan -> 409 too_soon", r.status_code == 409 and r.json()["error"] == "too_soon", r.text)

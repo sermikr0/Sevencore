@@ -165,14 +165,14 @@ def main() -> int:
         db.post("/face_profiles", json={"telegram_id": E1, "embedding": "AAAA", "checks": 7, "last_score": 0.71}).raise_for_status()
         F = "Face ID verified · on time"
         rows = [
-            # E1, day shift: Mon on time, Tue late 20, Wed absent, Thu forced check-out, Fri auto check-out
+            # E1, day shift: Mon on time, Tue 09:20 = 5 min late (15 min grace), Wed absent, Thu forced check-out, Fri auto check-out
             (E1, "d-in0", 0, "check_in", "08:55", F, None), (E1, "d-out0", 0, "check_out", "18:02", F, None),
             (E1, "d-in1", 1, "check_in", "09:20", F, None), (E1, "d-out1", 1, "check_out", "18:00", F, None),
             (E1, "d-in3", 3, "check_in", "09:00", F, None), (E1, "d-out3", 3, "check_out", "17:00", None, "Majburiy check-out · admin"),
             (E1, "d-in4", 4, "check_in", "08:59", F, None),
-            # E2, night shift 23:50-08:00: Mon on time, Tue's shift late 12 (00:02 on Wed), Wed on time, Thu added by hand
+            # E2, night shift 23:50-08:00: Mon on time, Tue's shift 5 min late (00:10 on Wed), Wed on time, Thu added by hand
             (E2, "n-in0", 0, "check_in", "23:48", F, None), (E2, "n-out0", 1, "check_out", "08:01", F, None),
-            (E2, "n-in1", 2, "check_in", "00:02", F, None), (E2, "n-out1", 2, "check_out", "08:00", F, None),
+            (E2, "n-in1", 2, "check_in", "00:10", F, None), (E2, "n-out1", 2, "check_out", "08:00", F, None),
             (E2, "n-in2", 2, "check_in", "23:52", F, None), (E2, "n-out2", 3, "check_out", "08:00", F, None),
             (E2, "n-in3", 3, "check_in", "23:50", None, "Qo'lda kiritildi · admin"),
         ]
@@ -275,27 +275,27 @@ def main() -> int:
               and d["you"]["role"] == "Super Admin" and "late" in d["day_statuses"], d)
         err, d = tool(base, access, "get_day_attendance", {"date": wk[1].isoformat(), "employee": "Mcp Dayshift"})
         row = d["rows"][0] if not err and d["rows"] else {}
-        check("day: E1 late 20 min on Tuesday at 09:20", row.get("status") == "late" and row.get("first_in") == "09:20"
-              and row.get("late_min") == 20 and row.get("plan") == "09:00–18:00", d)
+        check("day: E1 came 09:20 on Tuesday -> 5 min late (after the 15 min grace)", row.get("status") == "late"
+              and row.get("first_in") == "09:20" and row.get("late_min") == 5 and row.get("plan") == "09:00–18:00", d)
         err, d = tool(base, access, "get_day_attendance", {"date": wk[1].isoformat(), "employee": "@mcp_night"})
         row = d["rows"][0] if not err and d["rows"] else {}
-        check("day: night shift checked in after midnight counts for Tuesday, late 12", row.get("status") == "late"
-              and row.get("first_in") == "00:02" and row.get("late_min") == 12, d)
+        check("day: night shift checked in after midnight counts for Tuesday, 5 min late", row.get("status") == "late"
+              and row.get("first_in") == "00:10" and row.get("late_min") == 5, d)
         err, d = tool(base, access, "get_day_attendance", {"date": wk[2].isoformat(), "department": "7CORE", "status": "absent"})
         check("day: status filter (E1 absent on Wednesday)", not err and any(r["telegram_id"] == E1 for r in d["rows"])
               and all(r["status"] == "absent" for r in d["rows"]), d)
         err, d = tool(base, access, "get_attendance_report", {"date_from": wk[0].isoformat(), "date_to": wk[6].isoformat(),
                                                              "employee": str(E1), "include_days": True})
         e1 = d["by_employee"][0] if not err else {}
-        check("report E1: 4 work days, 3 on time, 1 late, 1 absent, 20 late minutes",
-              (e1.get("work_days"), e1.get("on_time"), e1.get("late"), e1.get("absent"), e1.get("late_minutes")) == (4, 3, 1, 1, 20), e1)
+        check("report E1: 4 work days, 3 on time, 1 late, 1 absent, 5 late minutes",
+              (e1.get("work_days"), e1.get("on_time"), e1.get("late"), e1.get("absent"), e1.get("late_minutes")) == (4, 3, 1, 1, 5), e1)
         check("report E1: average arrival ~09:03, auto check-out 1, day codes", e1.get("average_arrival") in ("09:03", "09:04")
-              and e1.get("auto_check_outs") == 1 and e1.get("days", {}).get(wk[1].isoformat()[5:]) == "L 09:20 +20", e1)
+              and e1.get("auto_check_outs") == 1 and e1.get("days", {}).get(wk[1].isoformat()[5:]) == "L 09:20 +5", e1)
         err, d = tool(base, access, "get_attendance_report", {"date_from": wk[0].isoformat(), "date_to": wk[6].isoformat(),
                                                              "employee": str(E2)})
         e2 = d["by_employee"][0] if not err else {}
-        check("report E2: average of 23:48, 00:02, 23:52, 23:50 is around midnight (not midday)",
-              e2.get("average_arrival") in ("23:52", "23:53", "23:54"), e2)
+        check("report E2: average of 23:48, 00:10, 23:52, 23:50 is around midnight (not midday)",
+              e2.get("average_arrival") in ("23:54", "23:55", "23:56"), e2)
         err, d = tool(base, access, "list_attendance_marks", {"date_from": wk[0].isoformat(), "date_to": wk[6].isoformat(),
                                                              "department": "HOS", "employee": "Nightshift"})
         src = {(m["date"], m["time"]): m["source"] for m in d.get("marks", [])}
@@ -363,7 +363,7 @@ def main() -> int:
         print("REST API")
         h = {"Authorization": f"Bearer {access}"}
         r = httpx.get(f"{base}/api/v1/day", params={"date": wk[1].isoformat(), "employee": str(E1)}, headers=h)
-        check("GET /api/v1/day", r.status_code == 200 and r.json()["rows"][0]["late_min"] == 20, r.text[:300])
+        check("GET /api/v1/day", r.status_code == 200 and r.json()["rows"][0]["late_min"] == 5, r.text[:300])
         r = httpx.get(f"{base}/api/v1/employees/@mcp_night", headers=h)
         check("GET /api/v1/employees/@username", r.status_code == 200 and r.json()["employee"]["telegram_id"] == E2, r.text[:200])
         r = httpx.get(f"{base}/api/v1/marks", params={"limit": "abc"}, headers=h)

@@ -17,7 +17,7 @@ from tma import attendance as att
 STATUS_ORDER = ("present", "late", "absent", "pending", "planned", "off", "sick", "vacation", "none")
 STATUS_HELP = {
     "present": "came on time",
-    "late": "came later than the shift start + grace minutes",
+    "late": "came after the shift start + grace minutes (late minutes count from there)",
     "absent": "had a shift, did not check in, and the check-in window has closed",
     "pending": "has a shift today and has not checked in yet (the shift may not have started)",
     "planned": "a scheduled shift in the future",
@@ -275,7 +275,8 @@ class Service:
                 "check_in_opens": f"{r.early_min} min before the shift start",
                 "check_in_closes": (f"{r.late_max_min} min after the shift start; later a manager adds the mark in the panel"
                                     if r.late_max_min >= 0 else "at the shift end"),
-                "late_after": f"{r.late_grace_min} min after the shift start (late minutes count from the start)",
+                "late_after": (f"{r.late_grace_min} min after the shift start; the late minutes count from that point "
+                               f"(arriving {r.late_grace_min + 5} min after the start = 5 min late)"),
                 "check_out_opens": (f"{r.checkout_early_min} min before the shift end" if r.checkout_early_min
                                     else "at the shift end"),
                 "check_out_stays_open": f"{r.checkout_window_min} min after the shift end",
@@ -583,8 +584,9 @@ INSTRUCTIONS = (
     "Sevencore attendance system (Tashkent, Asia/Tashkent time). Employees check in and out with Face ID in a Telegram "
     "Mini App, inside the office area. All tools are read-only. Times are local (Asia/Tashkent). A night shift that "
     "crosses midnight belongs to the day it starts. 'late' means the check-in came after the shift start plus the grace "
-    "minutes. An auto check-out (source auto_check_out) means the person did not check out and the system closed the "
-    "shift at its planned end, so worked hours for that day equal the plan. Managers only see their department. "
+    "minutes, and the late minutes count from the end of those grace minutes. An auto check-out (source auto_check_out) "
+    "means the person did not check out and the system closed the shift at its planned end, so worked hours for that "
+    "day equal the plan. Managers only see their department. "
     "Use get_system_info for the rules and names, get_live_overview for right now, get_day_attendance for a given day, "
     "get_attendance_report for months and ranges, list_attendance_marks for individual marks.")
 

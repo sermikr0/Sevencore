@@ -3,7 +3,7 @@
 Uses the same rules as the Telegram Mini App (server/tma/attendance.py), so the panel, the reports and
 what the employee sees always agree:
   * a check-in belongs to the shift whose check-in window contains it (owner_plan);
-  * late = after the start + LATE_GRACE_MIN; the late minutes count from the start;
+  * late = after the start + LATE_GRACE_MIN; the late minutes count from the end of that grace period;
   * a session is a check-in and the next check-out of the same employee; the server's automatic
     check-out (auto-out-<id>, written at the shift end) closes it like any other check-out;
   * a scheduled day without a check-in is "absent" once the check-in window has closed;
@@ -62,7 +62,6 @@ def joined_on(emp: dict, rules: att.Rules) -> date | None:
 
 def build_sessions(ed: EmployeeData, rules: att.Rules, now: datetime) -> list[Session]:
     tz = rules.tz
-    grace = timedelta(minutes=rules.late_grace_min)
     window = timedelta(minutes=rules.checkout_window_min)
     out: list[Session] = []
     cur: Session | None = None
@@ -72,7 +71,7 @@ def build_sessions(ed: EmployeeData, rules: att.Rules, now: datetime) -> list[Se
             if cur:
                 out.append(cur)
             plan = att.owner_plan(ed.emp, ed.schedules, ts, rules)
-            late = att.minutes(ts - plan.start) if plan and ts > plan.start + grace else 0
+            late = att.late_minutes(ts, plan.start, rules) if plan else 0
             cur = Session(int(m["telegram_id"]), ts, str(m["id"]), plan.day if plan else ts.date(), plan, late)
         elif m.get("action_type") == "check_out" and cur:
             cur.end, cur.out_id = ts, str(m["id"])

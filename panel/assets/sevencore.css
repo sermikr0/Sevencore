@@ -377,21 +377,29 @@ a.who:hover b { color: var(--sig2); }
 .sch td.p { background: var(--s1); border: 1px solid var(--line); border-right: 0; border-radius: 14px 0 0 14px; padding: 10px 12px; }
 .sch td.h { background: var(--s1); border: 1px solid var(--line); border-left: 0; border-radius: 0 14px 14px 0; padding: 10px 14px; text-align: right; }
 .sch td.c { background: var(--s1); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 3px; }
-.blk { width: 100%; min-height: 50px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx); cursor: pointer; text-align: left;
+.blk { width: 100%; min-height: 50px; border-radius: 10px; border: 1px solid var(--bd, var(--line2)); background: var(--s2); color: var(--tx); cursor: pointer; text-align: left;
   padding: 6px 9px; display: block; position: relative; transition: .12s; }
 .blk:hover { border-color: var(--sig); }
 .blk[disabled] { cursor: default; opacity: .85; }
-.blk[disabled]:hover { border-color: var(--line2); }
+.blk[disabled]:hover { border-color: var(--bd, var(--line2)); }
 .blk .p { font: 600 12px var(--num); }
 .blk .a { font: 500 11px var(--num); color: var(--tx3); margin-top: 3px; }
-.blk.off, .blk.sick, .blk.vacation { background: transparent; border-style: dashed; }
-.blk.off .p, .blk.sick .p, .blk.vacation .p { font-family: var(--ui); color: var(--tx3); }
+/* days off, sick leave and vacation each have their own colour, so they stand out from working days */
+.blk.off { --bd: rgba(52, 211, 153, .34); background: rgba(52, 211, 153, .09); }
+.blk.sick { --bd: rgba(251, 113, 133, .34); background: rgba(251, 113, 133, .08); }
+.blk.vacation { --bd: rgba(96, 165, 250, .36); background: rgba(96, 165, 250, .09); }
+.blk.off .p, .blk.sick .p, .blk.vacation .p { font-family: var(--ui); font-weight: 600; }
+.blk.off .p { color: #6ee7b7; }
+.blk.sick .p { color: #fda4af; }
+.blk.vacation .p { color: #93c5fd; }
+.keys i.k-off { background: rgba(52, 211, 153, .45); }
+.keys i.k-sick { background: rgba(251, 113, 133, .45); }
+.keys i.k-vacation { background: rgba(96, 165, 250, .5); }
 .blk.none { background: transparent; border-color: var(--line); }
 .blk.s-late .a { color: var(--sig2); }
 .blk.s-present .a { color: var(--tx); }
 .blk.s-absent .a { color: var(--tx3); text-decoration: line-through; }
 .blk.today { box-shadow: inset 0 0 0 1px var(--sig); }
-.blk.ov::after { content: ""; position: absolute; right: 7px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--sig); box-shadow: 0 0 8px var(--sig); }
 
 /* ------------------------------------------------------------------ insights */
 .donut { width: 190px; height: 190px; position: relative; flex: none; }

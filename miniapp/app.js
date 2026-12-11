@@ -309,10 +309,12 @@
             " · " + t("sub_out_opens", { opens: st.blocked.opens }), live: true };
     } else if (st.action === "check_in") {
       var sh = st.shift, start = Date.parse(sh.start_at);
-      var late = !st.returning && now > start + (S.data.late_grace_min || 0) * 6e4;
+      // late only after the grace period, counted from its end (start 17:00, grace 15: 17:20 -> 5 min)
+      var lateMin = Math.floor((now - start) / 6e4) - (S.data.late_grace_min || 0);
+      var late = !st.returning && lateMin > 0;
       v = { mode: "in", icon: ICON.face, title: t(st.returning ? "check_in_again" : "check_in"), small: t("tap"),
             status: t(late ? "st_late" : "st_ready"),
-            sub: (late ? t("sub_late", { start: sh.start, late: t("late_n", { n: dur((now - start) / 6e4) }) }) : t("sub_ready", { start: sh.start })) +
+            sub: (late ? t("sub_late", { start: sh.start, late: t("late_n", { n: dur(lateMin) }) }) : t("sub_ready", { start: sh.start })) +
                  (st.closes ? " · " + t("sub_in_until", { closes: st.closes }) : ""),
             live: true };
     } else {

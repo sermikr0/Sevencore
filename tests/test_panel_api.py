@@ -89,7 +89,7 @@ def main() -> int:
                                         "shift_end_time": "18:00", "shift_days": DAYS, "created_at": created}).raise_for_status()
         marks = [
             ("in0", 0, "check_in", "08:50"), ("out0", 0, "check_out", "18:05"),      # on time      9:15
-            ("in1", 1, "check_in", "09:12"), ("out1", 1, "check_out", "18:00"),      # late 12      8:48
+            ("in1", 1, "check_in", "09:27"), ("out1", 1, "check_out", "18:00"),      # late 12 (after 15 min grace)  8:33
             # day 2 absent
             ("in3", 3, "check_in", "07:10"), ("out3", 3, "check_out", "19:40"),      # 2 h early   12:30
             ("in4", 4, "check_in", "08:58"),                                          # closed by the server at 18:00
@@ -114,8 +114,8 @@ def main() -> int:
         row = next(r for r in rep["rows"] if r["telegram_id"] == E1)
         tt = row["totals"]
         check("work days 4, on time 3, late 1, absent 1", (tt["work_days"], tt["on_time"], tt["late"], tt["absent"]) == (4, 3, 1, 1), tt)
-        check("worked 9:15 + 8:48 + 12:30 + 9:02 = 2375 min", tt["worked_min"] == 2375, tt["worked_min"])
-        check("late minutes 12, rate 80 %, average arrival 08:32", (tt["late_min"], tt["rate"], tt["avg_in"]) == (12, 0.8, "08:32"), tt)
+        check("worked 9:15 + 8:33 + 12:30 + 9:02 = 2360 min", tt["worked_min"] == 2360, tt["worked_min"])
+        check("late minutes 12, rate 80 %, average arrival 08:36", (tt["late_min"], tt["rate"], tt["avg_in"]) == (12, 0.8, "08:36"), tt)
         check("weekend = days off, auto check-out counted", (tt["off"], tt["auto_out"]) == (2, 1), tt)
         st = [d["status"] for d in row["days"]]
         check("day statuses", st == ["present", "late", "absent", "present", "present", "off", "off"], st)
@@ -127,7 +127,7 @@ def main() -> int:
         print("marks list")
         ml = admin.get("/api/panel/marks", params={"from": wk[0].isoformat(), "to": wk[6].isoformat(), "q": "Test1"}).json()
         by = {m["id"]: m for m in ml["rows"]}
-        check("late flag on the 09:12 check-in", by[f"pt-{E1}-in1"]["late_min"] == 12, by.get(f"pt-{E1}-in1"))
+        check("09:27 check-in: 12 min late (counted after the 15 min grace)", by[f"pt-{E1}-in1"]["late_min"] == 12, by.get(f"pt-{E1}-in1"))
         check("duration paired with the same employee (12:30)", by[f"pt-{E1}-out3"]["duration_min"] == 750, by.get(f"pt-{E1}-out3"))
         check("auto check-out marked", by[f"auto-out-pt-{E1}-in4"]["auto"] is True)
         csv = admin.get("/api/panel/marks.csv", params={"from": wk[0].isoformat(), "to": wk[6].isoformat(), "q": "Test1"})
@@ -139,11 +139,11 @@ def main() -> int:
         wb = load_workbook(io.BytesIO(x.content))
         ws = wb.worksheets[0]
         line = [c.value for c in ws[5]]
-        check("summary sheet row: 4 days, 1 late, 1 absent, 39.58 h, 80 %",
-              line[4:8] == [4, 3, 1, 1] and line[10] == 39.58 and line[13] == 0.8, line)
+        check("summary sheet row: 4 days, 1 late, 1 absent, 39.33 h, 80 %",
+              line[4:8] == [4, 3, 1, 1] and line[10] == 39.33 and line[13] == 0.8, line)
         check("summary sheet has the shift group column", ws.cell(row=4, column=3).value == "Smena guruhi", ws.cell(row=4, column=3).value)
         daily = [c.value for c in wb.worksheets[1][2]]
-        check("daily sheet: 08:50, 09:12 +12, absent", daily[1] == "08:50" and daily[2] == "09:12 +12" and daily[3] == "Kelmadi", daily)
+        check("daily sheet: 08:50, 09:27 +12, absent", daily[1] == "08:50" and daily[2] == "09:27 +12" and daily[3] == "Kelmadi", daily)
 
         print("manager scope")
         r = admin.post("/auth/users", json={"display_name": "Test Manager", "username": MGR, "password": "mgr-pass-123",
