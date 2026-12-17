@@ -3,10 +3,11 @@
 Uses the same rules as the Telegram Mini App (server/tma/attendance.py), so the panel, the reports and
 what the employee sees always agree:
   * a check-in belongs to the shift whose check-in window contains it (owner_plan);
-  * late = after the start + LATE_GRACE_MIN; the late minutes count from the end of that grace period;
+  * late = after the start + LATE_GRACE_MIN; the late minutes then count from the shift start;
   * a session is a check-in and the next check-out of the same employee; the server's automatic
     check-out (auto-out-<id>, written at the shift end) closes it like any other check-out;
-  * a scheduled day without a check-in is "absent" once the check-in window has closed;
+  * a scheduled day without a check-in is "absent" once the grace period is over (or the check-in window
+    has closed, if that comes first); a check-in that still comes later turns it into "late";
   * days before the employee registered are "none" and never count as absent.
 """
 from __future__ import annotations
@@ -109,7 +110,8 @@ def day_info(ed: EmployeeData, day: date, sessions: list[Session], rules: att.Ru
         return info
     if plan.status == "scheduled":
         closes = plan.end if rules.late_max_min < 0 else min(plan.end, plan.start + timedelta(minutes=rules.late_max_min))
-        if now >= closes:
+        absent_after = min(closes, plan.start + timedelta(minutes=max(rules.late_grace_min, 0)))
+        if now >= absent_after:
             info["status"] = "absent"
         elif day <= now.date() or now >= plan.start - timedelta(minutes=rules.early_min):
             info["status"] = "pending"

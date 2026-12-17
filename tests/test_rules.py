@@ -1,7 +1,7 @@
 """Shift rules (server/tma/attendance.py). Run: python3 tests/test_rules.py
 
-Windows: check-in opens 2 h before the shift start and closes 15 min after it; check-out opens at the
-shift end and stays open 2 h. Late: only after 15 min, counted from there (17:20 on a 17:00 shift = 5 min).
+Windows: check-in opens 2 h before the shift start and stays open until the shift end; check-out opens at
+the shift end and stays open 2 h. Late: only after 15 min, then counted from the start (17:30 on a 17:00 shift = 30 min).
 Location: 300 m around the office for both marks, no GPS allowance.
 """
 import sys
@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
 from tma import attendance as att  # noqa: E402
 
 TZ = ZoneInfo("Asia/Tashkent")
-R = att.Rules(tz=TZ, early_min=120, late_max_min=15, checkout_early_min=0, checkout_window_min=120, late_grace_min=15)
+R = att.Rules(tz=TZ, early_min=120, late_max_min=-1, checkout_early_min=0, checkout_window_min=120, late_grace_min=15)
+CLOSING = att.Rules(tz=TZ, early_min=120, late_max_min=15, checkout_early_min=0, checkout_window_min=120, late_grace_min=15)
 WEEK = ["monday", "tuesday", "wednesday", "thursday", "friday"]
 DAY = {"telegram_id": 1, "shift_name": "Day Shift", "shift_start_time": "09:00", "shift_end_time": "18:00", "shift_days": WEEK}
 NIGHT = {**DAY, "shift_name": "Main Shift (16:00 – 02:00)", "shift_start_time": "16:00", "shift_end_time": "02:00"}
@@ -61,13 +62,15 @@ check("09:04 inside the 15 min grace", st, action="check_in", late_min=0)
 st = ev(DAY, [], at(0, 9, 12))
 check("09:12 still inside the grace, not late", st, action="check_in", late_min=0)
 st = ev(DAY, [], at(0, 9, 14))
-check("09:14 still open, not late, closes 09:15", st, action="check_in", late_min=0, closes="09:15")
-st = ev(DAY, [], at(0, 9, 15))
-check("09:15 check-in closed (15 min after the start)",
+check("09:14 still open, not late, open until the shift end", st, action="check_in", late_min=0, closes="18:00")
+st = ev(DAY, [], at(0, 9, 30))
+check("09:30 the employee checks in himself, 30 min late", st, action="check_in", late_min=30, closes="18:00")
+st = ev(DAY, [], at(0, 17, 59))
+check("17:59 still open, 539 min late", st, action="check_in", late_min=539)
+st = att.evaluate(DAY, [], {}, at(0, 9, 15), CLOSING)
+check("CHECKIN_LATE_MAX_MIN=15: 09:15 check-in closed",
       {"action": st["action"], "code": code(st), "closed": b(st, "closed"), "opens": b(st, "opens")},
       action=None, code="checkin_closed", closed="09:15", opens="07:00")
-st = ev(DAY, [], at(0, 17, 59))
-check("17:59 still closed", {"code": code(st)}, code="checkin_closed")
 st = ev(DAY, [log("check_in", at(0, 9, 40))], at(0, 12))
 check("manager added a 09:40 check-in in the panel -> on shift, check-out at 18:00",
       {"code": code(st), "opens": b(st, "opens")}, code="checkout_not_yet", opens="18:00")
@@ -112,18 +115,18 @@ check("stale check-in from days ago -> new check-in", st, action="check_in", lat
 st = ev(DAY, [log("check_in", at(5, 10))], at(5, 12))
 check("check-in outside any shift (admin) -> check-out allowed", st, action="check_out")
 
-# ---- late minutes count from the end of the 15 min grace (window kept open longer here to reach them)
-WIDE = att.Rules(tz=TZ, early_min=120, late_max_min=60, checkout_early_min=0, checkout_window_min=120, late_grace_min=15)
-for hm, want in (("09:15", 0), ("09:15:59", 0), ("09:16", 1), ("09:20", 5), ("09:45", 30)):
+# ---- on time inside the 15 min grace; after it the late minutes count from the shift start
+WIDE = R
+for hm, want in (("09:15", 0), ("09:15:59", 0), ("09:16", 16), ("09:20", 20), ("09:45", 45)):
     h, m, *sec = map(int, hm.split(":"))
     st = att.evaluate(DAY, [], {}, at(0, h, m) + timedelta(seconds=sec[0] if sec else 0), WIDE)
     check(f"{hm} -> late {want}", st, action="check_in", late_min=want)
-for hm, want in ((("09", "15"), 0), (("09", "20"), 5)):
+for hm, want in ((("09", "15"), 0), (("09", "30"), 30)):
     p = att.plan_for(DAY, {}, MON.date(), TZ)
     check(f"late_minutes() {':'.join(hm)} -> {want}", {"late": att.late_minutes(at(0, int(hm[0]), int(hm[1])), p.start, WIDE)}, late=want)
 MID = {**DAY, "shift_start_time": "23:50", "shift_end_time": "08:00"}
 st = att.evaluate(MID, [], {}, at(1, 0, 10), WIDE)
-check("night 23:50 shift, 00:10 next day -> 5 min late", {"action": st["action"], "late": st.get("late_min")}, action="check_in", late=5)
+check("night 23:50 shift, 00:10 next day -> 20 min late", {"action": st["action"], "late": st.get("late_min")}, action="check_in", late=20)
 wk = att.summaries(DAY, [log("check_in", at(0, 9, 15)), log("check_out", at(0, 18)), log("check_in", at(1, 9, 20)),
                          log("check_out", at(1, 18))], {}, at(2, 12), WIDE)["week"]
 check("Mini App week: 09:15 present, 09:20 late", {"mon": wk[0]["status"], "tue": wk[1]["status"]}, mon="present", tue="late")
@@ -134,8 +137,8 @@ check("14 h shift: still on shift after 13.5 h", {"code": code(st), "open": bool
 st = ev(LONG, [log("check_in", at(0, 1, 30))], at(0, 16, 10))
 check("14 h shift: check-out at 16:10", st, action="check_out", closes="18:00")
 st = ev(NIGHT, [], at(1, 1, 0))
-check("night: 01:00 belongs to yesterday's 16:00 shift (check-in closed)", {"code": code(st), "day": st["shift"]["date"]},
-      code="checkin_closed", day="2026-11-23")
+check("night: 01:00 belongs to yesterday's 16:00 shift, check-in still open, 540 min late",
+      {"action": st["action"], "day": st["shift"]["date"], "late": st.get("late_min")}, action="check_in", day="2026-11-23", late=540)
 st = ev(NIGHT, [], at(0, 16, 10))
 check("night: 16:10 check-in open, not late", st, action="check_in", late_min=0)
 st = ev(NIGHT, [log("check_in", at(0, 15, 55))], at(1, 1, 30))
@@ -146,7 +149,7 @@ check("night: 02:30 -> check-out open until 04:00", st, action="check_out", clos
 st = ev(NIGHT, [], at(1, 4, 30))
 check("night: 04:30 -> next check-in opens 14:00", {"code": code(st), "opens": b(st, "opens")}, code="too_early", opens="14:00")
 st = ev(NIGHT, [], at(5, 1))
-check("night: saturday 01:00 still friday's shift", {"code": code(st), "day": st["shift"]["date"]}, code="checkin_closed", day="2026-11-27")
+check("night: saturday 01:00 still friday's shift", {"action": st["action"], "day": st["shift"]["date"]}, action="check_in", day="2026-11-27")
 
 # ---- weekly schedule from the manager portal
 week = att.monday(MON.date())

@@ -81,7 +81,7 @@ class MiniApp:
         self.rules = att.Rules(
             tz=att.ZoneInfo(env.get("APP_TZ", "Asia/Tashkent")),
             early_min=int(env.get("CHECKIN_EARLY_MIN", "120")),
-            late_max_min=int(env.get("CHECKIN_LATE_MAX_MIN", "15")),
+            late_max_min=int(env.get("CHECKIN_LATE_MAX_MIN", "-1")),
             checkout_early_min=int(env.get("CHECKOUT_EARLY_MIN", "0")),
             checkout_window_min=int(env.get("CHECKOUT_WINDOW_MIN", "120")),
             late_grace_min=int(env.get("LATE_GRACE_MIN", "15")),

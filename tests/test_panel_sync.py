@@ -103,8 +103,8 @@ def part_a(cfg: dict, admin: str, base: str, rest: str) -> None:
         # 2. the manager deletes the check-in
         r = panel.delete("/api/panel/marks/ps-in")
         st = state()
-        check("delete check-in -> not on shift any more (check-in window already closed)",
-              r.status_code < 300 and not st["open_since"] and code(st) == "checkin_closed", st)
+        check("delete check-in -> not on shift any more, can check in again (late, window open until the end)",
+              r.status_code < 300 and not st["open_since"] and st["action"] == "check_in" and st.get("late_min", 0) >= 59, st)
 
         # 3. the manager adds the check-in by hand (excused late arrival)
         r = panel.post("/api/panel/marks", json={"telegram_id": TG, "action": "check_in", "at": local(start + timedelta(minutes=25)),

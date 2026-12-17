@@ -7,13 +7,13 @@ Rules (all decided on the server):
   * an employee needs an assigned shift (manager portal) before the first check-in;
   * the day's plan comes from the weekly schedule (team_schedules: scheduled / off / sick, custom
     hours) and falls back to the employee's default shift and working days;
-  * check-in opens EARLY_MIN minutes before the shift start and closes LATE_MAX minutes after it
-    (later only a manager can add the mark in the panel); night shifts that cross midnight belong to
-    the day they started; one check-in per shift;
+  * check-in opens EARLY_MIN minutes before the shift start and stays open until the shift end
+    (CHECKIN_LATE_MAX_MIN >= 0 closes it that long after the start instead); night shifts that cross
+    midnight belong to the day they started; one check-in per shift;
   * check-out opens at the shift end (minus CHECKOUT_EARLY_MIN) and stays open CHECKOUT_WINDOW_MIN
     minutes; after that the check-out is "missed" and the next check-in window is waited for;
-  * late only after the grace period (LATE_GRACE_MIN, 15), and the late minutes count from its end:
-    start 17:00 -> 17:15 is on time, 17:20 is 5 minutes late;
+  * late only after the grace period (LATE_GRACE_MIN, 15), and then the late minutes count from the
+    shift start: start 17:00 -> 17:15 is on time, 17:20 is 20 minutes late, 17:30 is 30;
   * the panel's "System Auto Check-Out (10h)" rows are not real check-outs and are ignored here;
   * a check-in outside any planned shift (added by an admin) stays open for 10 h;
   * two marks less than MIN_GAP minutes apart are refused (double taps).
@@ -41,10 +41,10 @@ DEPARTMENTS = ("7CORE", "HOS", "CARGOGPT")
 class Rules:
     tz: ZoneInfo
     early_min: int = 120
-    late_max_min: int = 15             # check-in closes this long after the start (< 0: open until the end)
+    late_max_min: int = -1             # check-in closes this long after the start (< 0: open until the end)
     checkout_early_min: int = 0
     checkout_window_min: int = 120
-    late_grace_min: int = 15           # on time until start + grace; late minutes count from there
+    late_grace_min: int = 15           # on time until start + grace; after that late from the start
     min_gap_min: int = 2
     lat: float = 41.280101
     lng: float = 69.251403
@@ -137,8 +137,10 @@ def minutes(delta: timedelta) -> int:
 
 
 def late_minutes(ts: datetime, start: datetime, rules: Rules) -> int:
-    """Minutes late, counted from the end of the grace period (start 17:00, grace 15: 17:15:59 -> 0, 17:20 -> 5)."""
-    return max(0, minutes(ts - start) - rules.late_grace_min)
+    """Minutes late, counted from the shift start once past the grace (start 17:00, grace 15: 17:15:59 -> 0,
+    17:16 -> 16, 17:30 -> 30)."""
+    late = minutes(ts - start)
+    return late if late > rules.late_grace_min else 0
 
 
 @dataclass
