@@ -222,7 +222,7 @@ function member(tg, ctx, onClosed, onChanged) {
     const refreshUi = () => {
       mount(presetRow, PRESETS.map(([a, b]) => h("button", { class: s.value === a && en.value === b ? "on" : "", onclick: () => { s.value = a; en.value = b; refreshUi(); } },
         h("b", {}, `${a} – ${b}`), h("small", {}, +b.slice(0, 2) < +a.slice(0, 2) ? t("p_night") : +b.slice(0, 2) - +a.slice(0, 2) > 10 ? t("p_long") : t("p_day")))));
-      windows.textContent = s.value && en.value ? t("windows", { a: shiftTime(s.value, -r.early_min), b: shiftTime(s.value, r.late_max_min), c: en.value,
+      windows.textContent = s.value && en.value ? t("windows", { a: shiftTime(s.value, -r.early_min), b: r.late_max_min < 0 ? en.value : shiftTime(s.value, r.late_max_min), c: en.value,
         d: shiftTime(en.value, r.checkout_window_min) }) : "";
       paintWeek();
     };

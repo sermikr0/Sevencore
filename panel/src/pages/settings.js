@@ -139,7 +139,7 @@ export async function page(ctx) {
     const line = (k, v) => h("div", {}, h("span", {}, k), h("span", {}, v));
     return h("div", { style: { display: "grid", gap: "14px" } },
       h("div", { class: "rules" },
-        line(t("ru_in"), t("ru_in_v", { a: r.early_min, b: r.late_max_min })),
+        line(t("ru_in"), t(r.late_max_min < 0 ? "ru_in_v_end" : "ru_in_v", { a: r.early_min, b: r.late_max_min })),
         line(t("ru_late"), t("ru_late_v", { n: r.late_grace_min })),
         line(t("ru_out"), t("ru_out_v", { n: r.checkout_window_min })),
         line(t("ru_missed"), t("ru_missed_v")),
